@@ -201,6 +201,22 @@ Navigation is the app's heaviest workload. Measure and tune:
 
 **Done when** a 2-hour ride's battery drain is measured and recorded on both platforms.
 
+### 10. Localisation and voice language
+
+Maneuver and navigation strings in all three locales. Two rules that are easy to get wrong:
+
+- `options.locale` on the routing request drives GraphHopper's instruction language.
+- **TTS selects its voice from the instruction language, not the UI language.** A French
+  street name read by an English voice is unintelligible, and street names are the part of
+  an instruction a rider most needs to recognise. Fall back to the UI locale if no voice is
+  installed, then to text-only guidance with a visible notice — never to silence.
+
+Add a Settings option to receive instructions in a language different from the UI, which
+touring riders crossing borders often want so spoken names match the signs.
+
+**Done when** guidance works end to end in all three languages and voice selection follows
+the instruction language, with the fallback chain tested.
+
 ## Interfaces published by this phase
 
 - `useNavigationSession()` — the machine's state and controls.

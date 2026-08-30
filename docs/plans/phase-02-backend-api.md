@@ -152,6 +152,14 @@ now so the shape is settled once:
 ```
 users        id uuid pk, email citext unique, display_name, units, locale,
              default_preference, created_at, deleted_at
+
+auth_identities  id uuid pk, user_id fk cascade,
+             kind 'password'|'apple'|'google', provider_subject text null,
+             password_hash text null, email citext null,
+             email_verified bool, is_private_relay bool,
+             created_at, last_used_at
+             UNIQUE (kind, provider_subject)      -- an identity has one home
+             UNIQUE (user_id, kind)               -- one identity per provider per account
 saved_routes id uuid pk, user_id fk cascade, name, notes, favourite,
              waypoints jsonb, options jsonb, distance_m, ascent_m,
              preview_geometry geometry(LineString,4326), bbox geometry(Polygon,4326),
@@ -164,6 +172,11 @@ rides        id uuid pk, user_id fk cascade, client_id uuid,
              UNIQUE (user_id, client_id)          -- idempotent upload
              CHECK (array_length(timestamps_ms,1) = ST_NPoints(track))
 ```
+
+`auth_identities` is created **now, in this phase**, even though Phase 8 implements the auth
+that uses it. Modelling identities separately from users from the first migration is what
+makes linkable sign-in methods possible without migrating live accounts later — see
+[../adr/0007-auth-identities.md](../adr/0007-auth-identities.md).
 
 GiST indexes on every geometry column; btree on `(user_id, created_at desc)` for both
 listing queries. `preview_geometry` is `ST_SimplifyPreserveTopology(track, 0.00002)` so

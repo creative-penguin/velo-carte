@@ -152,6 +152,13 @@ including how long a full rebuild takes and what to do when it fails halfway.
 
 **Done when** the pipeline runs end to end unattended and a rollback is demonstrated.
 
+### 9. Localisation
+
+Offline strings in all three locales, including locale-aware file-size formatting and region
+names served from the API in the requested language.
+
+**Done when** the offline flow is fully usable in all three locales.
+
 ## Interfaces published by this phase
 
 - `GET /v1/offline/regions` — catalogue with sizes and versions (added to the API here).

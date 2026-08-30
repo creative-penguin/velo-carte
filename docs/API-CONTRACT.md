@@ -195,17 +195,75 @@ interface Ride extends RideSummary { track: RouteGeometry; timestampsMs: number[
 a retried upload after a flaky connection cannot duplicate a ride.
 
 ### Auth
+
+Accounts support **multiple linked sign-in identities**: an email/password credential and
+any number of OAuth providers, all resolving to one `User`. See
+[adr/0007-auth-identities.md](adr/0007-auth-identities.md).
+
 ```
-POST /v1/auth/otp/request     { email }                      → 202
-POST /v1/auth/otp/verify      { email, code }                → TokenPair
-POST /v1/auth/oauth/:provider { idToken }                    → TokenPair   // apple | google
-POST /v1/auth/refresh         { refreshToken }               → TokenPair
-POST /v1/auth/logout          { refreshToken }               → 204
+POST /v1/auth/register          { email, password }              → 202  // verification email sent
+POST /v1/auth/login             { email, password }              → TokenPair
+POST /v1/auth/verify-email      { token }                        → TokenPair
+POST /v1/auth/resend-verification { email }                      → 202
+POST /v1/auth/password/forgot   { email }                        → 202  // always 202
+POST /v1/auth/password/reset    { token, newPassword }           → TokenPair
+POST /v1/auth/oauth/:provider   { idToken, nonce? }              → OAuthAuthResult
+POST /v1/auth/refresh           { refreshToken }                 → TokenPair
+POST /v1/auth/logout            { refreshToken }                 → 204
 ```
 ```ts
+type Provider = 'apple' | 'google';
+
 interface TokenPair { accessToken: string; expiresInS: number; refreshToken: string; user: User }
+
+/** OAuth sign-in either authenticates, or reports that linking is required. */
+type OAuthAuthResult =
+  | ({ outcome: 'signed_in' } & TokenPair)
+  | { outcome: 'link_required'; linkChallenge: string; maskedEmail: string;
+      existingMethods: Array<'password' | Provider> };
 ```
-Access token 15 min, refresh token 60 days with rotation and reuse detection.
+
+`link_required` is returned when the provider asserts a **verified** email that already
+belongs to an account with different sign-in methods. The server does **not** link
+automatically — the client must prove control of the existing account, then call
+`POST /v1/me/identities/oauth/:provider` with the `linkChallenge`. Auto-linking on an email
+match alone is an account-takeover vector and is never done.
+
+`/v1/auth/register`, `/password/forgot` and `/resend-verification` always return `202`
+regardless of whether the email exists, so the API cannot be used to enumerate accounts.
+
+### Identities — authenticated
+
+```
+GET    /v1/me/identities                       → { identities: Identity[] }
+POST   /v1/me/identities/oauth/:provider       { idToken, linkChallenge? }  → Identity
+POST   /v1/me/identities/password              { password, currentPassword? } → Identity
+PATCH  /v1/me/identities/password              { currentPassword, newPassword } → 204
+DELETE /v1/me/identities/:id                   → 204
+```
+```ts
+interface Identity {
+  id: string;
+  kind: 'password' | Provider;
+  /** Email asserted by this identity. Null for Apple private-relay without email sharing. */
+  email: string | null;
+  emailVerified: boolean;
+  /** True for Apple Sign in with "Hide My Email". */
+  isPrivateRelay: boolean;
+  createdAtMs: number; lastUsedAtMs: number | null;
+}
+```
+
+Linking rules, enforced server-side:
+
+- `POST /v1/me/identities/password` adds a password to a social-only account. It is the
+  "and vice versa" direction — a user who started with Google can add a password later.
+- `POST /v1/me/identities/oauth/:provider` adds a social provider to any account. When the
+  provider identity is already attached to a *different* account, the request fails with
+  `identity-already-linked`; the API never silently moves an identity between accounts.
+- `DELETE /v1/me/identities/:id` refuses with `last-identity` when it would leave the
+  account unreachable. A user must always retain at least one working sign-in method.
+- One identity per provider per account.
 
 ### Account
 ```
@@ -250,3 +308,9 @@ interface User {
 | `not-found` | 404 | Unknown id or another user's resource |
 | `rate-limited` | 429 | Throttled |
 | `conflict` | 409 | Sync conflict; body carries the server version |
+| `email-not-verified` | 403 | Password login before email verification |
+| `invalid-credentials` | 401 | Wrong email or password — deliberately indistinguishable |
+| `identity-already-linked` | 409 | That provider identity belongs to another account |
+| `last-identity` | 409 | Unlinking would leave the account with no sign-in method |
+| `link-challenge-invalid` | 401 | Missing, expired or wrong `linkChallenge` |
+| `weak-password` | 400 | Fails the password policy; `errors[]` says how |

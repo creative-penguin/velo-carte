@@ -33,7 +33,9 @@ Three riding modes, one app:
 5. Record the ride; see distance, time, ascent, average speed; export GPX.
 6. Import a GPX and navigate it.
 7. Download offline map regions for the map display.
-8. Optional account to sync saved routes and ride history across devices.
+8. Optional account — email/password, Google or Apple, linkable in either direction — to
+   sync saved routes and ride history across devices.
+9. Full localisation in **English (default), French and German**.
 
 ### Explicitly out of scope for v1.0
 
@@ -49,6 +51,9 @@ sync. Each is a candidate for v1.1+; none is allowed to grow the v1.0 critical p
   survives backgrounding without losing the recorded track.
 - The app must degrade gracefully to a usable state with **no network**, once a region
   and route are cached.
+- **Every user-facing string is localised in English, French and German** from the phase
+  that introduces it. i18n infrastructure lands in Phase 0 and is lint-enforced thereafter;
+  Phase 9 audits rather than retrofits. See [I18N.md](I18N.md).
 
 ---
 
@@ -62,8 +67,8 @@ self-hosted against a Geofabrik OSM extract with SRTM elevation, exposing severa
 cycling profiles built on the `bike_network`, `road_class`, `surface` and `smoothness`
 encoded values. Nothing in the mobile app holds a third-party API key.
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the full design and
-[adr/](adr/) for why each major choice was made.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the full design, [I18N.md](I18N.md) for the
+localisation strategy, and [adr/](adr/) for why each major choice was made.
 
 ---
 
@@ -98,7 +103,7 @@ P0 Foundations
 | 5 | Turn-by-turn navigation | [phase-05](plans/phase-05-navigation.md) | 10–12 d | P4 |
 | 6 | Ride recording, history & GPX | [phase-06](plans/phase-06-rides-and-gpx.md) | 6–8 d | P5 |
 | 7 | Offline maps & region packs | [phase-07](plans/phase-07-offline.md) | 6–8 d | P3 |
-| 8 | Accounts, sync & settings | [phase-08](plans/phase-08-accounts-sync.md) | 6–8 d | P2 |
+| 8 | Accounts (password + social), sync & settings | [phase-08](plans/phase-08-accounts-sync.md) | 6–8 d | P2 |
 | 9 | Quality: testing, a11y, i18n, perf | [phase-09](plans/phase-09-quality.md) | 8–10 d | P4–P8 |
 | 10 | Release & operations | [phase-10](plans/phase-10-release-ops.md) | 6–8 d | P9 |
 

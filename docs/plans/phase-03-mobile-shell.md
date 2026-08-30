@@ -182,6 +182,15 @@ the app or the server?" for the rest of the project's life.
 
 **Done when** the diagnostics screen reports live API status and handles the offline case.
 
+### 10. Localisation
+
+Every string this phase introduces goes through `t()` in all three locales (`en`, `fr`,
+`de`) using the Phase 0 infrastructure. Add the Settings language picker, and use logical
+layout properties (`start`/`end`) in every primitive so later RTL support costs nothing.
+
+**Done when** no hardcoded user-facing string exists, the key-parity test passes, and the
+language picker switches the UI live without a restart.
+
 ## Interfaces published by this phase
 
 - `<MapCanvas />` + imperative `MapHandle` (`flyTo`, `fitBounds`, `setFollowMode`).

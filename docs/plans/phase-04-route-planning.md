@@ -171,6 +171,16 @@ resolves.
 **Done when** airplane-mode testing shows cached routes viewable, and every failure mode
 reaches a terminal state with a retry affordance.
 
+### 10. Localisation
+
+All planning strings in `en`, `fr`, `de`. The five routing-preference names and sub-labels
+are the app's core proposition and get a **native-speaker review** rather than a machine
+translation — Phase 9 verifies this, but the strings are written here. Distances, durations
+and elevations use the Phase 0 formatters with locale and units as independent axes.
+
+**Done when** the planning flow is fully usable in all three locales and preference names
+read naturally to a native cyclist.
+
 ## Interfaces published by this phase
 
 - `planningStore` — read by Phase 5 to start navigation from the selected route.

@@ -8,6 +8,7 @@ general traffic roads, using open data (OpenStreetMap) and open-source routing.
 - **Routing:** self-hosted GraphHopper with cycling-specific custom models
 - **Backend:** NestJS (BFF/API) + PostgreSQL/PostGIS
 - **Data:** OpenStreetMap (ODbL), SRTM elevation, Photon/Nominatim geocoding
+- **Languages:** English (default), French, German
 
 ## Status
 
@@ -22,6 +23,7 @@ per-phase **execution plans** that agents and contributors build from.
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System design, repo layout, tech decisions |
 | [docs/API-CONTRACT.md](docs/API-CONTRACT.md) | Canonical HTTP + type contract between app and API |
 | [docs/DATA-SOURCES.md](docs/DATA-SOURCES.md) | OSM cycling tags, networks, licensing, attribution |
+| [docs/I18N.md](docs/I18N.md) | Localisation strategy: en/fr/de, enforcement, voice language |
 | [docs/plans/README.md](docs/plans/README.md) | Index of the 11 phase execution plans |
 | [docs/adr/](docs/adr/) | Architecture decision records |
 

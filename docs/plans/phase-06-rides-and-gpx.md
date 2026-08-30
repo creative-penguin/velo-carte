@@ -173,6 +173,14 @@ locally on next sync.
 **Done when** a flaky-network test uploads exactly once, offline rides queue and drain on
 reconnect, and sign-in uploads the local backlog.
 
+### 9. Localisation
+
+Ride, statistics and GPX strings in all three locales; locale-aware date, duration and split
+formatting; ride names generated from locality and time of day ("Morning ride from Nantes")
+localised properly rather than by string concatenation.
+
+**Done when** the rides flow is fully usable in all three locales.
+
 ## Interfaces published by this phase
 
 - `rideRepository` — local ride CRUD, reused by Phase 8 for sign-in backlog upload.

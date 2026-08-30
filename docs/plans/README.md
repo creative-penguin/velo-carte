@@ -1,8 +1,8 @@
 # Execution Plans
 
 One file per phase. Each is written so an agent can pick it up cold, read it alongside
-[../ARCHITECTURE.md](../ARCHITECTURE.md), [../API-CONTRACT.md](../API-CONTRACT.md) and
-[../DATA-SOURCES.md](../DATA-SOURCES.md), and implement the phase without re-deriving
+[../ARCHITECTURE.md](../ARCHITECTURE.md), [../API-CONTRACT.md](../API-CONTRACT.md),
+[../DATA-SOURCES.md](../DATA-SOURCES.md) and [../I18N.md](../I18N.md), and implement the phase without re-deriving
 design decisions.
 
 | Phase | Plan | Depends on | Delivers |
@@ -15,8 +15,8 @@ design decisions.
 | 5 | [Turn-by-turn navigation](phase-05-navigation.md) | 4 | Guidance, voice, snapping, rerouting, background |
 | 6 | [Ride recording, history & GPX](phase-06-rides-and-gpx.md) | 5 | Recording, stats, history, GPX import/export |
 | 7 | [Offline maps & region packs](phase-07-offline.md) | 3 | Region download manager, offline map + cached routes |
-| 8 | [Accounts, sync & settings](phase-08-accounts-sync.md) | 2 | Auth, profile, preference sync, deletion |
-| 9 | [Quality: testing, a11y, i18n, perf](phase-09-quality.md) | 4–8 | E2E, a11y, 5 locales, perf budgets |
+| 8 | [Accounts, sync & settings](phase-08-accounts-sync.md) | 2 | Password + social auth, identity linking, sync, deletion |
+| 9 | [Quality: testing, a11y, i18n, perf](phase-09-quality.md) | 4–8 | E2E, a11y, i18n audit, perf budgets |
 | 10 | [Release & operations](phase-10-release-ops.md) | 9 | EAS pipeline, store submission, observability, licensing |
 
 ## Plan structure
@@ -42,5 +42,7 @@ Every plan has the same sections, in this order:
   works on my device" closes nothing.
 - If reality contradicts the plan, append a `## Deviations` section to the plan file in
   the same PR explaining what changed and why. Do not silently diverge.
+- Every user-facing string goes through `t()` in `en`, `fr` and `de` as part of the phase
+  that introduces it. Lint will fail the build otherwise.
 - Pin exact dependency versions. Version ranges in this repo cause the failure modes we
   can least afford: a native module drifting under a pinned Expo SDK.

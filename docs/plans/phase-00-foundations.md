@@ -20,6 +20,7 @@ in this phase implements a product feature; everything downstream assumes it exi
 package.json  pnpm-workspace.yaml  tsconfig.base.json  .nvmrc  .editorconfig
 .gitignore  .env.example  CLAUDE.md  CONTRIBUTING.md
 apps/mobile/           # Expo app that boots to a placeholder screen
+apps/mobile/src/lib/i18n/  # i18next + en/fr/de locale files + Intl formatters
 apps/api/              # NestJS app that answers GET /v1/health
 packages/shared/       # types + zod schemas from API-CONTRACT.md
 packages/geo/          # pure geo helpers with LonLat branded types
@@ -155,13 +156,40 @@ repository integration test using Testcontainers inserts and reads a user.
 - `src/lib/api/client.ts`: a typed fetch wrapper parsing responses with `@velo/shared`
   schemas and mapping `problem+json` to a `ApiError` class. No endpoints yet, just the
   transport, retry and error-mapping layer.
-- TanStack Query provider, Zustand store scaffold, `expo-localization`.
+- TanStack Query provider, Zustand store scaffold, and the i18n bootstrap from task 9.
 - `eas.json` with `development`, `preview` and `production` profiles.
 
 **Done when** `pnpm --filter mobile start` runs, the app opens in a dev client on a real
 device or simulator, tabs navigate, and dark mode follows the system setting.
 
-### 9. Local stack
+### 9. Internationalisation infrastructure
+
+**Set up in Phase 0 so no phase ever writes a hardcoded string.** Retrofitting i18n across
+five phases of screens is the expensive version of this work; a lint rule now makes it
+impossible. See [../I18N.md](../I18N.md) for the full strategy.
+
+- `i18next` + `react-i18next` in `apps/mobile/src/lib/i18n/`, with locale detection from
+  `expo-localization` and a Settings override that persists to MMKV.
+- Locale files for **`en` (source), `fr`, `de`**, namespaced by feature (`common`,
+  `planning`, `navigation`, `rides`, `offline`, `account`, `errors`, `units`). Create the
+  files now, empty but present, so later phases only add keys.
+- ICU message format for plurals and interpolation. A lint rule bans string concatenation
+  for user-facing sentences — word order differs across our three languages.
+- `units.ts` formatters over `Intl`: `formatDistance`, `formatSpeed`, `formatElevation`,
+  `formatDuration`, each taking **both** `locale` and `units`, because they are independent
+  axes (a British rider in France wants miles and a French UI).
+- **Enforcement, all three in CI:** `i18next/no-literal-string` on JSX text and user-facing
+  props; a key-parity test asserting `fr` and `de` have exactly `en`'s key set; and a
+  dev-only pseudo-locale (`en-XA`) that accents and lengthens strings by 35% so untranslated
+  text and tight layouts surface during development rather than in German.
+- Missing keys throw in development and fall back to English in production.
+- Use logical layout properties (`start`/`end`) everywhere; add an RTL smoke test. No RTL
+  locale ships in v1, but this costs nothing now and avoids a layout audit later.
+
+**Done when** the three locale sets exist, a hardcoded JSX string fails lint, the key-parity
+test fails on a deliberately removed key, and the pseudo-locale renders.
+
+### 10. Local stack
 
 `infra/docker-compose.yml` with `postgres` (postgis/postgis:16-3.4, healthcheck,
 named volume) and `api`. A `graphhopper` service is added in Phase 1 — leave a commented
@@ -173,7 +201,7 @@ asserts that.
 
 **Done when** `pnpm dev:stack` brings up a healthy database and API from a clean machine.
 
-### 10. CI
+### 11. CI
 
 `.github/workflows/ci.yml`, triggered on push and PR:
 
@@ -188,7 +216,7 @@ Fail the build on any step. Add a `concurrency` group so pushes cancel stale run
 
 **Done when** CI is green on the phase PR and a deliberately broken lint rule turns it red.
 
-### 11. Agent-facing documentation
+### 12. Agent-facing documentation
 
 - `CLAUDE.md`: how to run the stack, the coordinate-order rule, the units rule, where
   types live, the "no fetch outside `src/lib/api`" rule, commit conventions, and a
@@ -205,6 +233,8 @@ Fail the build on any step. Add a `concurrency` group so pushes cancel stale run
 - `@velo/geo` — `LonLat` and the geometry primitives listed in task 5.
 - `GET /v1/health`.
 - `pnpm verify` as the universal green check.
+- `apps/mobile/src/lib/i18n` — `t()`, the three locale sets, and the unit/locale formatters
+  every later phase must use.
 
 ## Test plan
 
@@ -223,6 +253,10 @@ Fail the build on any step. Add a `concurrency` group so pushes cancel stale run
 - [ ] `packages/geo` is at 100% line coverage; `packages/shared` covers every exported schema.
 - [ ] Importing `apps/api` from `apps/mobile` is a lint error; so is `fetch(` outside `src/lib/api/`.
 - [ ] `.env.example` and the API env schema list identical keys, asserted by a test.
+- [ ] A hardcoded user-facing string in JSX fails lint.
+- [ ] `en`, `fr` and `de` locale sets exist and pass the key-parity test; removing a key fails CI.
+- [ ] The pseudo-locale renders and visibly marks untranslated strings.
+- [ ] `formatDistance`/`formatSpeed`/`formatDuration` handle locale and units independently.
 - [ ] CI green; a deliberate lint break turns it red.
 - [ ] Every dependency is pinned to an exact version.
 

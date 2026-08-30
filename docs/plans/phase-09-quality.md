@@ -22,7 +22,7 @@ backlog unless it blocks release.
 ```
 apps/mobile/
 ├── e2e/                    # Maestro flows + fixtures
-├── src/lib/i18n/           # locale files: en, fr, de, nl, es
+├── src/lib/i18n/           # locale files: en, fr, de  (nl next, post-launch)
 └── src/lib/a11y/           # helpers, announcement utilities
 apps/api/test/load/         # k6 scenarios
 docs/quality/
@@ -63,7 +63,7 @@ backend:
 4. Record a ride → stop → save → view → export GPX
 5. Import a GPX → navigate it
 6. Download an offline region → airplane mode → plan a cached route → navigate
-7. Sign in (email OTP) → local data migrates → sign out → data survives
+7. Sign in (email/password, then Google) → identity links → local data migrates → sign out → data survives
 8. Change preferences → verify they take effect and sync
 
 Each flow asserts outcomes rather than screenshots, so they survive visual redesign. Use
@@ -97,23 +97,35 @@ Record it in `docs/quality/a11y-audit.md`.
 **Done when** both screen readers complete all eight E2E journeys, and the audit documents
 zero critical and zero serious issues.
 
-### 4. Internationalisation
+### 4. Internationalisation audit
 
-Five launch locales matching the v1 regions: **en, fr, de, nl, es**.
+The infrastructure and the three locales were built in Phase 0 and filled in by each phase
+as it went (see [../I18N.md](../I18N.md)). This phase **audits and polishes** — it does not
+retrofit. If it turns out to be retrofitting, that is a process failure worth recording under
+`## Deviations`.
 
-- `i18next` + `expo-localization`, ICU message format for plurals and interpolation.
-- Extract every string; a lint rule bans literal strings in JSX so new ones cannot sneak in.
-- Locale-aware formatting for distance, speed, elevation, dates and durations, driven by the
-  units preference rather than the locale alone (a US rider in France may want miles).
-- **Instruction language**: pass `locale` to `/v1/routes/plan` so GraphHopper returns
-  instructions in the right language, and verify TTS pronounces them acceptably — a French
-  street name read by an English voice is unusable, so select the TTS voice by instruction
-  language, not by UI language.
-- Test at the longest translation (German compounds routinely overflow layouts designed in
-  English) and verify RTL layout does not crash even though no RTL locale ships in v1.
-- Pseudo-localisation mode in dev builds to catch hardcoded strings and tight layouts.
+- **Completeness.** Key-parity test green for `en`, `fr`, `de`. Run the pseudo-locale sweep
+  across every screen and every state — including error, empty and loading states, which are
+  where untranslated strings survive longest because nobody looks at them.
+- **Native review.** A native French and a native German cyclist review the routing
+  preference names, maneuver strings and infrastructure vocabulary. *Véloroute*, *voie
+  verte*, *piste cyclable*, *Radweg*, *Radfernweg* are terms of art; getting them wrong reads
+  as amateurish to precisely our audience. Record the agreed terms in
+  `docs/i18n-glossary.md`.
+- **Layout at length.** German compounds routinely overflow layouts designed in English.
+  Screenshot every screen in all three locales at the largest Dynamic Type size and fix
+  clipping, truncation and wrapping.
+- **TTS verification.** Confirm voice guidance selects its voice from the **instruction
+  language**, not the UI language, and that French and German street names are pronounced
+  intelligibly. Test the fallback chain when a voice is not installed, including the
+  text-only degradation with a visible notice.
+- **Instruction-language override.** Verify the Settings option to receive instructions in a
+  language different from the UI, and that it reaches `options.locale` on the routing request.
+- **Formatting.** Units and locale are independent axes: test metric/imperial × en/fr/de,
+  plus dates, durations and the abbreviated ETA format that has to fit the navigation bar.
+- **RTL smoke test** passes (no RTL locale ships in v1, but nothing may crash).
 
-**Done when** all five locales are complete, no literal strings remain, layouts hold at the
+**Done when** all three locales are complete and natively reviewed, no layout breaks at the
 longest translations, and TTS uses the instruction language.
 
 ### 5. Performance
@@ -208,8 +220,8 @@ estimates, not "should be fine".
 - [ ] Coverage targets met per area; mutation score ≥ 80% on `geo` and the navigation engine.
 - [ ] Eight E2E journeys green on both platforms in CI, under 20 minutes.
 - [ ] VoiceOver and TalkBack complete all eight journeys; zero critical/serious a11y issues.
-- [ ] All five locales complete; no literal strings; layouts hold at longest translations.
-- [ ] TTS uses the instruction language, not the UI language.
+- [ ] `en`, `fr`, `de` complete and natively reviewed; no literal strings; layouts hold at longest translations.
+- [ ] TTS uses the instruction language, not the UI language; fallback chain tested.
 - [ ] Every performance budget met or exception documented, with measured numbers.
 - [ ] Device matrix tested; every adverse scenario has defined, tested behaviour.
 - [ ] Zero crashes across the soak test; Sentry symbolication working.
@@ -224,7 +236,7 @@ estimates, not "should be fine".
 | Performance budgets are missed late, forcing architectural change | Measure in Phases 3–6 as they are built, not for the first time here |
 | E2E suite is flaky and gets ignored | Assert outcomes not screenshots; quarantine and fix flakes immediately; a flaky suite is worse than none |
 | A11y retrofit is expensive on the map screens | Phase 3's primitives were built accessible; the debt here should be small — if it is not, that is a finding worth recording |
-| Translation quality for cycling terms | Have a native speaker review the routing-preference and maneuver strings; machine translation of "voie verte" or "piste cyclable" will read wrong to the people who use those words |
+| Translation quality for cycling terms | Native-speaker review of preference and maneuver strings is an acceptance criterion; machine translation of "voie verte" or "Radfernweg" reads wrong to the people who use those words |
 | Quality phase absorbs unlimited time | Timebox to 10 days; anything not blocking release goes to the v1.1 backlog |
 
 ## Exit criteria
