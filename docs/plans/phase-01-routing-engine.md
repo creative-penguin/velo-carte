@@ -1,6 +1,6 @@
 # Phase 1 — Routing engine & cycling profiles
 
-**Estimate:** 6–8 days · **Depends on:** Phase 0 · **Branch:** `phase-01-routing-engine`
+**Estimate:** 7–9 days · **Depends on:** Phase 0 · **Branch:** `phase-01-routing-engine`
 
 ## Goal
 
@@ -8,6 +8,11 @@ Stand up a self-hosted GraphHopper that routes cyclists onto véloroutes, greenw
 bike lanes, with five tunable profiles and — critically — an **evaluation harness that
 turns route quality into a test suite**. At the end of this phase, "is the routing good?"
 is answered by `pnpm eval:routes`, not by opinion.
+
+This phase also produces the **development vector tiles** Phase 3 renders. Tiles and the
+routing graph are built from the same extract in the same pipeline run, which is what makes
+it structurally impossible for the map to show a path the router refuses to use — see
+[../adr/0006-tiles.md](../adr/0006-tiles.md).
 
 This is the highest-risk phase in the project. The product thesis lives or dies here.
 
@@ -33,6 +38,11 @@ infra/graphhopper/
 │   ├── run-eval.ts                  # harness
 │   └── baselines/<profile>.json     # committed baseline metrics
 └── README.md
+infra/tiles/
+├── planetiler/ build.sh  velo-carte-profile.yml  schema.md
+├── serve-dev.sh                     # static file server with HTTP range support
+└── README.md                        # build times, output sizes
+infra/pipeline.sh                    # extract → routing graph → tiles, one run
 ```
 
 ## Tasks
@@ -219,7 +229,42 @@ against the dev extract.
 **Done when** all corridors pass, baselines are committed, and a deliberately sabotaged
 custom model (e.g. `MISSING` demotion removed) makes the harness fail loudly.
 
-### 8. Performance and capacity measurement
+### 8. Vector tile schema and build
+
+The map has to show what the router optimises for, so the tile schema is designed around the
+same encoded values the custom models use. Write `planetiler/velo-carte-profile.yml` emitting:
+
+| Layer | Key attributes |
+| --- | --- |
+| `cycle_route` | `network` (icn/ncn/rcn/lcn), `ref`, `name`, `colour` — from `route=bicycle` relations |
+| `cycleway` | `class` (track/lane/shared/path), `surface`, `smoothness`, `lit`, `segregated`, `oneway_bicycle` |
+| `transportation` | Standard roads, plus `bicycle` access and `cycleway:*` side tags |
+| `cycle_poi` | Repair stations, drinking water, bike shops, bike parking, rail stations |
+| `contour` | 20 m contours from the same SRTM data the router uses |
+
+Document the schema in `planetiler/schema.md`; Phase 3 authors styles against it and needs it
+to be a stable contract rather than something read out of the build script.
+
+`build.sh <region>` produces `out/<region>.pmtiles`. `serve-dev.sh` serves it over local HTTP
+**with range request support** — PMTiles is entirely range requests, and a server without
+them renders nothing while erroring in a way that looks like a style bug.
+
+**Done when** the dev extract builds a verified archive (`pmtiles verify`), it renders in a
+desktop MapLibre viewer with all cycling layers present, and build time and output size are
+recorded in `infra/tiles/README.md`.
+
+### 9. One pipeline, one extract
+
+`infra/pipeline.sh <region>` runs extract fetch → routing import → tile build as a single
+unit, so the graph and the tiles can never come from different data. Phase 7 and Phase 10
+both build on this script rather than reimplementing the sequence.
+
+Fail the whole run if either half fails; never publish tiles whose graph did not build.
+
+**Done when** one command produces a matched graph and tile archive for the dev extract, and
+a deliberately failed routing import aborts the tile build.
+
+### 10. Performance and capacity measurement
 
 Benchmark with a load script: 10 / 50 / 200 km requests, CH and LM, warm and cold. Record
 in `infra/graphhopper/README.md`: p50/p95/p99 latency per profile, RSS after import per
@@ -229,7 +274,7 @@ production fleet from these numbers, so measure honestly and note the hardware.
 **Done when** the numbers are in the README and p95 for a 50 km `balanced` request is
 ≤ 800 ms on the dev host (leaving headroom under the 1.2 s end-to-end budget).
 
-### 9. Import automation and reload
+### 11. Import automation and reload
 
 `scripts/import.sh <region>` imports an extract into a versioned graph directory;
 `scripts/reimport.sh` refreshes extracts and rebuilds into a *new* directory, then flips a
@@ -247,6 +292,9 @@ demonstrated.
 - `data/named-routes/<region>.json` + geometry index.
 - A shared statistics module used by both `eval/` and (in Phase 2) the API.
 - Measured latency and memory figures for capacity planning.
+- **`out/<region>.pmtiles` plus `infra/tiles/planetiler/schema.md`** — the development tile
+  archive and its layer contract, which Phase 3 styles against and Phase 7 publishes.
+- `infra/pipeline.sh` — the single extract → graph → tiles run.
 
 ## Test plan
 
@@ -257,6 +305,7 @@ demonstrated.
 | Regression | Baseline diff > 5% on any corridor fails | Harness baseline compare |
 | Performance | p95 latency per profile per distance band | Benchmark script |
 | Data | Named-route index resolves known EuroVelo ways | Unit test with a fixture |
+| Tiles | `pmtiles verify` passes; all schema layers present at expected zooms | CI check |
 
 ## Acceptance criteria
 
@@ -268,6 +317,10 @@ demonstrated.
 - [ ] A sabotaged custom model fails the harness (the harness is proven to bite).
 - [ ] p95 ≤ 800 ms for a 50 km `balanced` request; figures recorded in the README.
 - [ ] Elevation is enabled and routes carry ascent/descent.
+- [ ] The dev extract builds a verified PMTiles archive containing every schema layer.
+- [ ] `infra/pipeline.sh` produces a matched graph and tile archive in one run, and aborts
+      the tile build if the routing import fails.
+- [ ] Tile build time and output size are recorded in `infra/tiles/README.md`.
 - [ ] Reimport with < 30 s downtime, plus a demonstrated rollback.
 
 ## Risks
@@ -279,8 +332,13 @@ demonstrated.
 | Import RAM exceeds the dev machine | Start with `pays-de-la-loire`; measure before attempting a country; use `datareader.dataaccess=MMAP` |
 | Config syntax drift between GraphHopper majors | Pin the version; read the pinned docs first; record differences under `## Deviations` |
 | Eval and production statistics diverge | Share one module between `eval/` and the API — enforced by an import lint rule |
+| Tile build lengthens this phase and delays Phase 3 | Build only the small dev extract here; country-scale builds belong to Phase 7. Sequence the tile task early in the phase so Phase 3 is unblocked while model tuning continues |
+| Planetiler schema churn breaks Phase 3 styles | `schema.md` is a published contract; change it in a PR that updates the styles too |
 
 ## Exit criteria
 
 Phase 2 can build the routing module against a running engine with known profile names,
 known custom-model composition rules, and a statistics module it can import directly.
+
+Phase 3 can render real vector tiles from day one and author its cycling cartography against
+the published schema, rather than developing on a raster stack it will later throw away.

@@ -76,7 +76,7 @@ velo-carte/
 | Database | PostgreSQL 16 + PostGIS 3 | Geometry columns for routes/rides; spatial queries for "routes near me" | [0004](adr/0004-postgis-drizzle.md) |
 | ORM | Drizzle ORM + drizzle-kit | First-class `geometry` column type, SQL-shaped, plain migrations | [0004](adr/0004-postgis-drizzle.md) |
 | Geocoding | Photon (self-hosted), Nominatim fallback | Photon is typo-tolerant and built for autocomplete; both proxied and cached by the API | [0005](adr/0005-geocoding.md) |
-| Tiles | Planetiler → PMTiles on object storage + CDN | Self-hosted from day one for production; CyclOSM raster is dev-only fair use | [0006](adr/0006-tiles.md) |
+| Tiles | Planetiler → PMTiles on object storage + CDN | Self-hosted from the first build, in every environment; built from the same extract as the routing graph | [0006](adr/0006-tiles.md) |
 | Server state | TanStack Query v5 | Caching, retries, offline persistence |  — |
 | Client state | Zustand | Navigation session is a state machine, not server state | — |
 | Local storage | expo-sqlite (rides, tracks), MMKV (prefs), SecureStore (tokens) | Tracks are append-heavy row data; prefs are hot key/value | — |
@@ -136,9 +136,14 @@ Always request details explicitly; they are not returned by default.
 
 | Env | Routing | Tiles | Geocoding | DB |
 | --- | --- | --- | --- | --- |
-| local | Docker GraphHopper, one small extract (e.g. Pays de la Loire) | CyclOSM raster (fair use) | Public Photon | Docker Postgres/PostGIS |
-| staging | Self-hosted GH, 2–3 country extracts | Self-hosted PMTiles | Self-hosted Photon | Managed Postgres |
-| production | GH fleet behind a routing gateway, per-region | PMTiles + CDN | Self-hosted Photon | Managed Postgres + PITR |
+| local | Docker GraphHopper, one small extract (e.g. Pays de la Loire) | Own PMTiles, same extract, served locally | Public Photon | Docker Postgres/PostGIS |
+| staging | Self-hosted GH, 2–3 country extracts | Own PMTiles on CDN | Self-hosted Photon | Managed Postgres |
+| production | GH fleet behind a routing gateway, per-region | Own PMTiles on CDN, per-region | Self-hosted Photon | Managed Postgres + PITR |
+
+**One extract, one run.** In every environment, the routing graph and the map tiles are
+built from the same OSM extract by the same pipeline (`infra/pipeline.sh`). This makes it
+structurally impossible for the map to show a path the router refuses to use — a divergence
+that is maddening mid-ride and expensive to debug after the fact.
 
 ## 7. Cross-cutting rules
 

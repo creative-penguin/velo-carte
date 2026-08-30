@@ -60,13 +60,14 @@ headline number dishonest.
 | Elevation | SRTM v3 / Skadi tiles via GraphHopper | Public domain (USGS) | Cached on the routing host |
 | Geocoding | Photon | Apache 2.0 (data ODbL) | **Self-host before public launch**; the public komoot instance is dev-only |
 | Geocoding fallback | Nominatim | ODbL | Strict 1 req/s, absolute fallback only |
-| Tiles (dev) | CyclOSM raster | ODbL, OSMF fair-use policy | **Dev only.** Fair use forbids app-scale traffic |
-| Tiles (prod) | Planetiler → PMTiles on object storage + CDN | ODbL | Self-hosted; rebuilt weekly |
+| Tiles | Planetiler → PMTiles, built from the same extracts as the routing graph | ODbL | Self-hosted in every environment; rebuilt weekly |
 
-**The tile rule.** CyclOSM's public endpoint is covered by the OSMF tile usage policy;
-shipping an app against it will get us blocked without notice and is a breach of the
-policy. Phase 7 and Phase 10 both carry a blocking criterion that production builds point
-at our own PMTiles.
+**The tile rule.** No public tile endpoint is used at any stage, in any environment. CyclOSM
+serves excellent cycling cartography, but from OSM France infrastructure under the OSMF
+fair-use policy, which app-scale traffic would breach — we would be blocked without notice,
+and rightly. Rather than police a dev-only exception, we build our own tiles from the first
+development archive onward; the cartography CyclOSM demonstrates is reimplemented in our own
+MapLibre styles. See [adr/0006-tiles.md](adr/0006-tiles.md).
 
 ## 4. Licensing and attribution — compliance checklist
 

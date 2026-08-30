@@ -1,6 +1,6 @@
 # Phase 3 — Mobile app shell & map
 
-**Estimate:** 6–8 days · **Depends on:** Phase 0 (parallel with 1 and 2) · **Branch:** `phase-03-mobile-shell`
+**Estimate:** 6–8 days · **Depends on:** Phase 0, plus Phase 1's tile build (parallel with the rest of 1, and with 2) · **Branch:** `phase-03-mobile-shell`
 
 ## Goal
 
@@ -12,6 +12,11 @@ system do.
 ## Entry criteria
 
 - Phase 0 merged; `@velo/shared` and `@velo/geo` importable from the app.
+- **Phase 1's tile task complete**: a development `<region>.pmtiles` archive plus the
+  published layer contract in `infra/tiles/planetiler/schema.md`, served locally by
+  `infra/tiles/serve-dev.sh`. This phase renders real vector tiles from its first day — there
+  is no raster development stage, see [../adr/0006-tiles.md](../adr/0006-tiles.md). The rest
+  of Phase 1 (model tuning, the eval harness) can proceed in parallel.
 - A physical Android device and an iOS device or simulator available. Map performance and
   location behaviour cannot be assessed on a simulator alone.
 
@@ -73,9 +78,14 @@ rotation enabled, `attributionEnabled` (ODbL — non-negotiable, see
 Expose an imperative handle — `flyTo`, `fitBounds(bbox, padding)`, `setFollowMode` — so
 Phases 4 and 5 drive the camera without prop-drilling map state through React.
 
-Dev builds use the CyclOSM raster style; production points at our PMTiles style URL from
-config. `useMapStyle.ts` chooses day/night from the colour scheme with a manual override,
-and Phase 5 will switch it automatically at dusk.
+The tile source URL comes from config: `infra/tiles/serve-dev.sh` in development, the CDN in
+staging and production. The styles themselves are identical across environments, so what you
+develop against is what ships. `useMapStyle.ts` chooses day/night from the colour scheme with
+a manual override, and Phase 5 will switch it automatically at dusk.
+
+Verify PMTiles range-request loading works through the MapLibre RN binding early in the phase
+— if the local server or the binding mishandles range requests, nothing renders and the
+failure looks like a style bug rather than a transport one.
 
 **Done when** the map renders in both styles, gestures are smooth, and `fitBounds` frames a
 given bbox correctly with safe-area-aware padding.
@@ -92,11 +102,16 @@ optimises for — a rider should be able to *see* why a route went the way it di
 - Night style tuned for a bar-mounted phone at dusk: high contrast, low overall luminance,
   no large bright fills.
 
-Dev raster tiles cannot express this, so build the styles against the vector schema Phase 7
-will produce and keep a `USE_VECTOR_TILES` flag. Ship the styles now; Phase 7 turns them on.
+Author these against Phase 1's published schema and validate them **as you write them**
+against the real development archive. This is the reason the tile build moved into Phase 1:
+cartography written blind and validated four phases later is cartography that gets rewritten.
 
-**Done when** both styles are committed, validated by a style linter in CI, and render
-against a sample PMTiles archive.
+If the styles need a tile attribute the schema does not carry, that is a schema change in
+`infra/tiles/planetiler/` — raise it and update `schema.md` and the styles in one PR, rather
+than working around it in the style.
+
+**Done when** both styles are committed, validated by a style linter in CI, and render every
+cycling layer correctly against the development PMTiles archive on a device.
 
 ### 4. Location
 
@@ -211,9 +226,10 @@ language picker switches the UI live without a restart.
 ## Acceptance criteria
 
 - [ ] Dev clients build and install on both platforms via EAS.
-- [ ] Map renders day and night styles; style switches with the system theme.
+- [ ] Map renders our own vector tiles in day and night styles; style switches with the system theme.
 - [ ] Location puck tracks a real outdoor walk on both platforms with correct heading.
 - [ ] All four camera modes work; a gesture interrupts follow immediately.
+- [ ] Every cycling layer in the Phase 1 schema renders correctly on a device.
 - [ ] A fixture route renders with infrastructure-aware colouring.
 - [ ] Sustained ≥ 55 fps panning at z14 on a Pixel 6a-class device, measured and recorded.
 - [ ] OSM attribution is visible on every screen showing the map.
@@ -226,7 +242,8 @@ language picker switches the UI live without a restart.
 | Risk | Mitigation |
 | --- | --- |
 | MapLibre RN + Expo config plugin friction on New Architecture | Prove the dev client build on both platforms in task 1, before any other work; if it fails, raise immediately — it blocks the phase |
-| Raster dev tiles hide vector-style problems until Phase 7 | Validate the vector styles against a sample PMTiles archive in this phase; do not defer all validation |
+| PMTiles range requests fail through the RN binding or the dev server | Verify range-request loading in task 2, before any styling work; the failure mode renders an empty map and reads as a style bug |
+| Phase 1's tile build slips and blocks this phase | The tile task is sequenced early in Phase 1 specifically to avoid this; if it does slip, a plain vector basemap archive is enough to unblock map and location work while the cycling schema lands |
 | Frame drops from re-rendering the map on every location update | Throttle React state to 1 Hz; drive the puck and camera through imperative map APIs, not props |
 | iOS reduced-accuracy mode silently degrades navigation | Detect and surface it explicitly with a prompt to enable precise location |
 
@@ -234,4 +251,5 @@ language picker switches the UI live without a restart.
 
 Phase 4 can render search results, waypoints and real routes on a working map. Phase 5
 inherits camera modes, location streaming and background permissions already declared.
-Phase 7 inherits styles ready for vector tiles.
+Phase 7 inherits **validated** styles and a proven vector rendering path, and needs only to
+publish tiles at scale and make them available offline.

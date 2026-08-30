@@ -1,13 +1,18 @@
 # Phase 7 — Offline maps & region packs
 
-**Estimate:** 6–8 days · **Depends on:** Phase 3 (parallel with 4–6) · **Branch:** `phase-07-offline`
+**Estimate:** 5–7 days · **Depends on:** Phase 3 (parallel with 4–6) · **Branch:** `phase-07-offline`
 
 ## Goal
 
 Make the map work where the network does not — which, for cycle touring, is most of the
-interesting places. Build the production vector tile pipeline, switch the app from dev
-raster tiles to our own PMTiles, and add a region download manager with honest size
-estimates and reliable resumable downloads.
+interesting places. Scale Phase 1's tile build from one development extract to the full v1
+region set, publish it to production hosting, and add a region download manager with honest
+size estimates and reliable resumable downloads, plus route caching so a planned route stays
+navigable with no signal.
+
+The tile *pipeline* and the *cartography* already exist and are proven — Phase 1 built them
+and Phase 3 has been rendering against them since its first day. This phase is about
+**offline and scale**, not about tiles working at all.
 
 **Scope discipline:** this phase delivers offline *map display* and *cached routes*.
 Offline *routing* (an on-device engine) is explicitly v1.1. Do not start it here — see
@@ -15,16 +20,18 @@ Risk R7 in the action plan.
 
 ## Entry criteria
 
-- Phase 3 merged: map, styles authored against the vector schema, `USE_VECTOR_TILES` flag.
+- Phase 1 merged: `infra/tiles/planetiler/` build, the published layer schema, and
+  `infra/pipeline.sh`.
+- Phase 3 merged: map and both styles, validated on a device against the development archive.
 - Object storage with a CDN available (or a documented local stand-in for development).
 
 ## Deliverables
 
 ```
 infra/tiles/
-├── planetiler/  build.sh  velo-carte-profile.yml  schema.md
 ├── publish.sh                    # PMTiles → object storage + CDN invalidation
-└── README.md                     # build times, sizes, costs per region
+├── regions.yml                   # curated offline region catalogue
+└── README.md                     # extended: build times, sizes, costs per region
 apps/mobile/src/features/offline/
 ├── screens/     OfflineRegionsScreen.tsx  RegionPickerScreen.tsx
 ├── components/  RegionCard.tsx  DownloadProgress.tsx  StorageUsageBar.tsx
@@ -35,40 +42,38 @@ apps/mobile/src/features/offline/
 
 ## Tasks
 
-### 1. Vector tile build
+### 1. Scale the tile build to the v1 region set
 
-Planetiler with a custom profile emitting the layers our styles need. Beyond a standard
-basemap schema, the profile must carry the cycling attributes the app's cartography depends
-on — this is the whole reason for building our own tiles rather than using a generic basemap:
+Phase 1's `infra/tiles/planetiler/` build runs against one small development extract. Extend
+it to the full v1 region set (`fr`, `be`, `nl`, `lu`, `de`, `ch`, `at`) through
+`infra/pipeline.sh`, so tiles and routing graphs continue to come from the same extracts in
+the same run — the invariant Phase 1 established, now at scale.
 
-| Layer | Key attributes |
-| --- | --- |
-| `cycle_route` | `network` (icn/ncn/rcn/lcn), `ref`, `name`, `colour` — from `route=bicycle` relations |
-| `cycleway` | `class` (track/lane/shared/path), `surface`, `smoothness`, `lit`, `segregated`, `oneway_bicycle` |
-| `transportation` | Standard roads, plus `bicycle` access and `cycleway:*` side tags |
-| `cycle_poi` | Repair stations, drinking water, bike shops, bike parking, rail stations |
-| `contour` | 20 m contours from SRTM (touring riders read terrain) |
+Country-sized builds surface problems a small extract does not: memory ceilings, multi-hour
+runtimes, and zoom levels whose output size is unacceptable. Measure each region's build time,
+peak RAM and archive size, and record them in `infra/tiles/README.md`; Phase 10 sizes
+infrastructure and cost from these numbers.
 
-Build from the **same Geofabrik extracts as the routing graph**, in the same pipeline run.
-If the tiles and the graph come from different extracts, the map will show a path the router
-refuses to use, and that mismatch is maddening mid-ride.
+**Done when** every v1 region builds reproducibly and verifiably (`pmtiles verify`), with
+build time, peak RAM and output size recorded per region.
 
-`build.sh <region>` produces `out/<region>.pmtiles`; `publish.sh` uploads and invalidates.
+### 2. Production serving
 
-**Done when** a country builds reproducibly, the archive is verified with `pmtiles verify`,
-and build time, output size and cost are recorded in the README.
+Publish per-region PMTiles archives to object storage behind a CDN with correct CORS and
+**HTTP range request support** — PMTiles is entirely range requests, and a misconfigured CDN
+renders an empty map with no error. Version each archive (`<region>-<yyyymmdd>.pmtiles`),
+keep the previous version for rollback, and expose a version endpoint so the app can detect
+staleness.
 
-### 2. Serving and style switch
+Point staging and production at the CDN; development continues to use `serve-dev.sh`. The
+styles do not change between environments — only the source URL does, which is why this is a
+config task rather than a cartography task.
 
-Publish PMTiles to object storage behind a CDN with correct CORS and range-request support
-(PMTiles is entirely HTTP range requests — without them nothing renders). Front it with a
-stable URL per region and a `styles/velo-carte-{day,night}.json` referencing it.
+`publish.sh` uploads and invalidates. Validate both styles against the CDN-served archives on
+a device before switching staging over.
 
-Flip `USE_VECTOR_TILES` on in the app, validate both styles against the real tiles, and fix
-the cartography differences the raster dev tiles were hiding.
-
-**Done when** the app renders our vector tiles in both styles, all cycling layers display as
-designed, and no request goes to CyclOSM or OSM public tiles in a non-dev build.
+**Done when** the app renders CDN-served tiles in both styles on both platforms, range
+requests are confirmed working, and a version rollback is demonstrated.
 
 ### 3. Region model
 
@@ -145,10 +150,10 @@ saved routes, cached plans and the offline map all work.
 
 ### 8. Pipeline operations
 
-Weekly rebuild of extracts → routing graph → tiles, as one job, so they never diverge.
-Version each region (`<region>-<yyyymmdd>.pmtiles`), keep the previous version for rollback,
-and expose a version endpoint so the app can detect staleness. Document the runbook,
-including how long a full rebuild takes and what to do when it fails halfway.
+Schedule `infra/pipeline.sh` as a weekly job across every v1 region, so extracts, routing
+graphs and tiles are always rebuilt together and never diverge. Document the runbook,
+including how long a full rebuild takes per region and what to do when it fails halfway —
+the answer must never be "publish the tiles anyway".
 
 **Done when** the pipeline runs end to end unattended and a rollback is demonstrated.
 
@@ -179,9 +184,10 @@ names served from the API in the requested language.
 
 ## Acceptance criteria
 
-- [ ] Vector tiles build reproducibly from the same extract as the routing graph.
-- [ ] The app renders our PMTiles in day and night styles with all cycling layers.
-- [ ] **No production build requests CyclOSM or OSM public tiles** — asserted by a config test.
+- [ ] Every v1 region builds reproducibly and verifiably; times, RAM and sizes recorded.
+- [ ] Tiles and routing graphs come from the same extract in the same pipeline run.
+- [ ] The app renders CDN-served tiles in both styles on both platforms; range requests confirmed.
+- [ ] A tile version rollback is demonstrated.
 - [ ] Region downloads pause, resume, survive restarts, and handle disk-full gracefully.
 - [ ] Size estimates are within 20% of actual, measured across 5 regions.
 - [ ] Wi-Fi-only downloading is the default and is honoured.
@@ -194,13 +200,14 @@ names served from the API in the requested language.
 
 | Risk | Mitigation |
 | --- | --- |
-| Tile builds are slow and expensive | Measure per-region time and cost in task 1; build weekly, not on demand; start with 3 regions |
+| Country-scale builds hit memory or time ceilings a dev extract never showed | Measure per region in task 1; build weekly, not on demand; if a region will not build, ship it as sub-region archives |
 | Offline pack API limits (max tiles per pack) | Test the limit early; split large regions into sub-packs; cap custom areas |
 | Downloads consume unexpected mobile data | Wi-Fi-only by default; estimate before starting; hard confirmation over 500 MB |
-| Tiles and routing graph diverge | One pipeline, one extract, one run — enforced by the build script, not by convention |
+| CDN misconfigured for range requests | Verify explicitly before switching staging; the failure renders an empty map with no error and wastes hours if mistaken for a style problem |
+| Tiles and routing graph diverge | `infra/pipeline.sh` from Phase 1 — one extract, one run, enforced by the script rather than by convention |
 | Scope creep into offline routing | Explicitly out of scope. If it comes up, write it into the v1.1 backlog and move on |
 
 ## Exit criteria
 
 The app is genuinely usable without a network for map display, cached plans and navigation.
-Production tile hosting is live and the public-endpoint dependency is gone.
+Production tile hosting is live for every v1 region.

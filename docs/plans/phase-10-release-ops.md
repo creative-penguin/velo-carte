@@ -42,10 +42,12 @@ Size the fleet from the numbers Phase 1 measured, not from guesses:
 - **Redis**: managed, for caches and rate limiting.
 - **Photon**: self-hosted per ADR 0005, with a scheduled index rebuild. The public instance
   must not be reachable from production config.
-- **Tiles**: object storage + CDN from Phase 7.
+- **Tiles**: per-region PMTiles on object storage + CDN from Phase 7, rebuilt weekly by `infra/pipeline.sh` together with the routing graphs.
 
 Terraform or equivalent for everything; no click-ops, because the thing you configured by
-hand at 2 a.m. is the thing nobody can reproduce.
+hand at 2 a.m. is the thing nobody can reproduce. Confirm the tile CDN serves HTTP range
+requests correctly in production — PMTiles depends entirely on them, and the failure mode is
+a blank map with no error.
 
 Secrets in a managed secret store, injected at runtime, never in images or the repo.
 
@@ -207,7 +209,7 @@ crash rate and error rate watched at each step and a documented abort condition.
 - [ ] Tagged releases produce signed mobile builds and upload to both stores automatically.
 - [ ] Both store submissions pass review, including background-location justification.
 - [ ] Every licensing checklist item complete; CI asserts attribution in the bundle.
-- [ ] **No production config references CyclOSM, public OSM tiles, public Photon or public Nominatim.**
+- [ ] **No config in any environment references a public tile endpoint, public Photon or public Nominatim.** Tiles are ours everywhere; Nominatim remains only as a rate-limited fallback behind our proxy.
 - [ ] Dashboards live; a test alert reaches on-call; status page public.
 - [ ] Every runbook executed once on staging by someone who did not write it.
 - [ ] Database restore tested and timed.

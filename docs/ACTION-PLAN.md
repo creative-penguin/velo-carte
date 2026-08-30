@@ -96,19 +96,21 @@ P0 Foundations
 | # | Phase | Plan | Est. | Depends on |
 | --- | --- | --- | --- | --- |
 | 0 | Foundations & monorepo scaffold | [phase-00](plans/phase-00-foundations.md) | 3–4 d | — |
-| 1 | Routing engine & cycling profiles | [phase-01](plans/phase-01-routing-engine.md) | 6–8 d | P0 |
+| 1 | Routing engine, cycling profiles & tile build | [phase-01](plans/phase-01-routing-engine.md) | 7–9 d | P0 |
 | 2 | Backend API (NestJS + PostGIS) | [phase-02](plans/phase-02-backend-api.md) | 8–10 d | P0, P1 |
-| 3 | Mobile app shell & map | [phase-03](plans/phase-03-mobile-shell.md) | 6–8 d | P0 |
+| 3 | Mobile app shell & map | [phase-03](plans/phase-03-mobile-shell.md) | 6–8 d | P0, P1 tiles |
 | 4 | Search & route planning UX | [phase-04](plans/phase-04-route-planning.md) | 8–10 d | P2, P3 |
 | 5 | Turn-by-turn navigation | [phase-05](plans/phase-05-navigation.md) | 10–12 d | P4 |
 | 6 | Ride recording, history & GPX | [phase-06](plans/phase-06-rides-and-gpx.md) | 6–8 d | P5 |
-| 7 | Offline maps & region packs | [phase-07](plans/phase-07-offline.md) | 6–8 d | P3 |
+| 7 | Offline maps & region packs | [phase-07](plans/phase-07-offline.md) | 5–7 d | P1, P3 |
 | 8 | Accounts (password + social), sync & settings | [phase-08](plans/phase-08-accounts-sync.md) | 6–8 d | P2 |
 | 9 | Quality: testing, a11y, i18n, perf | [phase-09](plans/phase-09-quality.md) | 8–10 d | P4–P8 |
 | 10 | Release & operations | [phase-10](plans/phase-10-release-ops.md) | 6–8 d | P9 |
 
-Sequential worst case ≈ 15 weeks of single-agent work; with P3 ∥ P1/P2 and P7 ∥ P8 the
-critical path is ≈ 11 weeks.
+Sequential worst case ≈ 15 weeks of single-agent work. P1 grew by a day for the tile build and
+P7 shrank by a day, so the total is unchanged. With P3 running alongside the rest of P1 and
+P2 — it needs only P1's tile task, sequenced early — and P7 ∥ P8, the critical path is
+≈ 11 weeks.
 
 ---
 
@@ -134,11 +136,12 @@ report in `docs/field-tests/`. Simulator testing does not close a navigation mil
 | --- | --- | --- | --- | --- | --- |
 | R1 | Routing quality is subjectively bad — "a local would never ride this" | Fatal to the product thesis | High | Build the golden-corridor evaluation harness in P1 *before* tuning; treat route quality as a test suite, not a vibe | P1 |
 | R2 | OSM cycling data is patchy outside NW Europe | Poor routes in some regions | High | Ship v1 with an explicit supported-region list; degrade preference weight where `bike_network` coverage is thin; surface data quality in-app | P1, P10 |
-| R3 | Public tile/geocoding endpoints throttle or block us | Broken app in production | High | Never call third-party endpoints from the app; proxy + cache in the API; self-host tiles and Photon before public launch | P2, P7, P10 |
+| R3 | Public tile/geocoding endpoints throttle or block us | Broken app in production | Low (designed out for tiles) | Tiles are self-hosted from the first build in every environment, so there is no public tile dependency to lose. Geocoding is proxied and cached by the API, with Photon self-hosted before public launch | P1, P2, P10 |
 | R4 | Background location gets the app rejected or killed by the OS | No navigation | Medium | Justify background location in store metadata from day one; use foreground service on Android and `UIBackgroundModes: location` on iOS; test on real devices with battery optimisation on | P5, P10 |
 | R5 | GraphHopper memory/import cost for a continent-sized extract | Infra cost blowout | Medium | Start with country extracts; measure RAM per extract in P1; plan a per-region routing fleet with a routing gateway | P1, P10 |
 | R6 | Expo/MapLibre native module churn on SDK upgrades | Build breakage | Medium | Pin exact versions; `expo-doctor` in CI; upgrade only between milestones | P0, P3 |
 | R7 | Offline routing is far harder than offline tiles | Scope creep in P7 | Medium | P7 ships offline **tiles + cached route** only; offline *routing* is explicitly v1.1 | P7 |
+| R9 | P1's tile build slips and blocks P3's map work | Critical path delay | Medium | Sequence the tile task early within P1, before model tuning; a plain vector basemap archive unblocks P3 if the cycling schema lands late | P1 |
 | R8 | ODbL/attribution non-compliance | Legal + store risk | Low | Attribution requirements are a P10 checklist item with a blocking acceptance criterion | P10 |
 
 ---
