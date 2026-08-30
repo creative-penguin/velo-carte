@@ -68,7 +68,8 @@ cycling profiles built on the `bike_network`, `road_class`, `surface` and `smoot
 encoded values. Nothing in the mobile app holds a third-party API key.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the full design, [I18N.md](I18N.md) for the
-localisation strategy, and [adr/](adr/) for why each major choice was made.
+localisation strategy, [DEPLOYMENT.md](DEPLOYMENT.md) for how it is hosted and what it costs,
+and [adr/](adr/) for why each major choice was made.
 
 ---
 
@@ -105,7 +106,7 @@ P0 Foundations
 | 7 | Offline maps & region packs | [phase-07](plans/phase-07-offline.md) | 5–7 d | P1, P3 |
 | 8 | Accounts (password + social), sync & settings | [phase-08](plans/phase-08-accounts-sync.md) | 6–8 d | P2 |
 | 9 | Quality: testing, a11y, i18n, perf | [phase-09](plans/phase-09-quality.md) | 8–10 d | P4–P8 |
-| 10 | Release & operations | [phase-10](plans/phase-10-release-ops.md) | 6–8 d | P9 |
+| 10 | Release & operations (single-box deploy) | [phase-10](plans/phase-10-release-ops.md) | 6–8 d | P9 |
 
 Sequential worst case ≈ 15 weeks of single-agent work. P1 grew by a day for the tile build and
 P7 shrank by a day, so the total is unchanged. With P3 running alongside the rest of P1 and
@@ -123,7 +124,7 @@ P2 — it needs only P1's tile task, sequenced early — and P7 ∥ P8, the crit
 | **M3 — Plan a ride** | Search → waypoints → alternatives → elevation profile → save, end to end on device | P4 |
 | **M4 — Ride it** | Voice turn-by-turn with rerouting completes a real 20 km ride | P5 |
 | **M5 — Feature complete** | Recording, GPX, offline, accounts all shipped behind no flags | P6–P8 |
-| **M6 — Store ready** | Green CI, a11y and i18n pass, TestFlight + Play internal track builds live | P9–P10 |
+| **M6 — Store ready** | Green CI, a11y and i18n pass, TestFlight + Play internal track builds live, trial server running with a tested restore | P9–P10 |
 
 Each milestone ends with a **field test**: an actual bicycle, an actual ride, a written
 report in `docs/field-tests/`. Simulator testing does not close a navigation milestone.
@@ -138,7 +139,7 @@ report in `docs/field-tests/`. Simulator testing does not close a navigation mil
 | R2 | OSM cycling data is patchy outside NW Europe | Poor routes in some regions | High | Ship v1 with an explicit supported-region list; degrade preference weight where `bike_network` coverage is thin; surface data quality in-app | P1, P10 |
 | R3 | Public tile/geocoding endpoints throttle or block us | Broken app in production | Low (designed out for tiles) | Tiles are self-hosted from the first build in every environment, so there is no public tile dependency to lose. Geocoding is proxied and cached by the API, with Photon self-hosted before public launch | P1, P2, P10 |
 | R4 | Background location gets the app rejected or killed by the OS | No navigation | Medium | Justify background location in store metadata from day one; use foreground service on Android and `UIBackgroundModes: location` on iOS; test on real devices with battery optimisation on | P5, P10 |
-| R5 | GraphHopper memory/import cost for a continent-sized extract | Infra cost blowout | Medium | Start with country extracts; measure RAM per extract in P1; plan a per-region routing fleet with a routing gateway | P1, P10 |
+| R5 | GraphHopper memory drives the whole hosting bill | Infra cost blowout | Low (staged) | Landmarks-only instead of CH; region scope as the memory dial; trial runs one country on one ~€26/mo server. Cloud spend is a triggered decision, not a default — see [DEPLOYMENT.md](DEPLOYMENT.md) | P1, P10 |
 | R6 | Expo/MapLibre native module churn on SDK upgrades | Build breakage | Medium | Pin exact versions; `expo-doctor` in CI; upgrade only between milestones | P0, P3 |
 | R7 | Offline routing is far harder than offline tiles | Scope creep in P7 | Medium | P7 ships offline **tiles + cached route** only; offline *routing* is explicitly v1.1 | P7 |
 | R9 | P1's tile build slips and blocks P3's map work | Critical path delay | Medium | Sequence the tile task early within P1, before model tuning; a plain vector basemap archive unblocks P3 if the cycling schema lands late | P1 |

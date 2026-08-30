@@ -2,7 +2,8 @@
 
 One file per phase. Each is written so an agent can pick it up cold, read it alongside
 [../ARCHITECTURE.md](../ARCHITECTURE.md), [../API-CONTRACT.md](../API-CONTRACT.md),
-[../DATA-SOURCES.md](../DATA-SOURCES.md) and [../I18N.md](../I18N.md), and implement the phase without re-deriving
+[../DATA-SOURCES.md](../DATA-SOURCES.md), [../I18N.md](../I18N.md) and
+[../DEPLOYMENT.md](../DEPLOYMENT.md), and implement the phase without re-deriving
 design decisions.
 
 | Phase | Plan | Depends on | Delivers |
@@ -17,7 +18,7 @@ design decisions.
 | 7 | [Offline maps & region packs](phase-07-offline.md) | 1, 3 | Tiles at scale + CDN, region download manager, cached routes |
 | 8 | [Accounts, sync & settings](phase-08-accounts-sync.md) | 2 | Password + social auth, identity linking, sync, deletion |
 | 9 | [Quality: testing, a11y, i18n, perf](phase-09-quality.md) | 4–8 | E2E, a11y, i18n audit, perf budgets |
-| 10 | [Release & operations](phase-10-release-ops.md) | 9 | EAS pipeline, store submission, observability, licensing |
+| 10 | [Release & operations](phase-10-release-ops.md) | 9 | Single-box deploy, EAS pipeline, store submission, observability, licensing |
 
 ## Plan structure
 

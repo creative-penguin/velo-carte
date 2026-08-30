@@ -151,6 +151,18 @@ Request: { coordinates: LonLat[] }   // ≤ 5000
 ```
 Only needed for imported tracks lacking elevation; planned routes already carry it.
 
+### `GET /v1/map/style/:variant`
+
+`variant` is `day` | `night`. Returns a MapLibre style JSON with the tile source URL injected
+from server config. Unauthenticated, `ETag`/`Cache-Control` for edge caching.
+
+The app ships a bundled copy of each style as an offline fallback but prefers this endpoint
+when reachable, so the tile host can change without an app release.
+
+```
+200 → application/json   (MapLibre style specification)
+```
+
 ### Saved routes — authenticated
 ```
 GET    /v1/saved-routes?cursor=&limit=          → { items: SavedRoute[]; nextCursor?: string }

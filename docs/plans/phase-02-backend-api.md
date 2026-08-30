@@ -35,7 +35,31 @@ apps/api/test/           e2e specs + fixtures
 
 ## Tasks
 
-### 1. GraphHopper client
+### 1. Routing provider abstraction
+
+Define a `RoutingProvider` interface and select the implementation by config:
+
+```ts
+interface RoutingProvider {
+  plan(waypoints: Waypoint[], options: RouteOptions): Promise<Route[]>;
+  match(points: LonLat[], opts: MatchOptions): Promise<MatchResult>;
+  health(): Promise<ProviderHealth>;
+}
+```
+
+`SelfHostedGraphHopperProvider` is the only implementation v1 ships. The interface exists
+because the routing engine and its host are the two things most likely to change — the app
+only ever calls `/v1/routes/plan`, so a swap is a backend config change with zero app releases
+(see [../adr/0008-staged-hosting.md](../adr/0008-staged-hosting.md)). Phase 1's eval harness is
+how such a swap is proved safe.
+
+Do not build a second implementation speculatively. One interface, one implementation, and a
+seam where a seam is genuinely likely.
+
+**Done when** the routing module depends only on the interface, and a fake provider drives the
+controller tests.
+
+### 2. GraphHopper client
 
 `graphhopper.client.ts` — a thin typed HTTP client with a timeout (5 s), two retries with
 jittered backoff on 5xx/network errors only, a circuit breaker that opens after 5
@@ -49,7 +73,7 @@ understands.
 **Done when** unit tests with a mocked upstream cover success, each error mapping, retry
 behaviour and breaker opening.
 
-### 2. Custom model builder
+### 3. Custom model builder
 
 `custom-model.builder.ts` turns a `RouteOptions` into a GraphHopper request:
 
@@ -76,7 +100,7 @@ Rules:
 **Done when** a table-driven test asserts the exact emitted request for all 5 preferences
 × 4 modifier combinations, including the CH/LM branch.
 
-### 3. Route statistics
+### 4. Route statistics
 
 `route-stats.service.ts` converts GraphHopper `details` into `RouteStats`. Import the
 shared statistics module from Phase 1 rather than reimplementing it — the eval harness and
@@ -101,7 +125,7 @@ gradients otherwise.
 `test/fixtures/`) produce expected statistics, shares sum to the route distance ± 1 m, and
 a route with a known EuroVelo section reports it in `namedRoutes`.
 
-### 4. `POST /v1/routes/plan`
+### 5. `POST /v1/routes/plan`
 
 Wire it together: validate with the `@velo/shared` schema, build the request, call
 GraphHopper, decode geometry, compute stats, assemble `Route[]` per contract. Assign each
@@ -117,7 +141,7 @@ constantly — and this cache is what keeps p95 inside budget.
 **Done when** an e2e test against a real GraphHopper in CI plans a route between two known
 points and asserts the full contract shape, and a cache-hit test shows no second upstream call.
 
-### 5. Geocoding
+### 6. Geocoding
 
 `GET /v1/geocode/search` and `/reverse`. `photon.provider.ts` is primary,
 `nominatim.provider.ts` the fallback behind a token-bucket limiter honouring 1 req/s with a
@@ -132,7 +156,7 @@ Return `geocode-unavailable` only when both providers fail *and* the cache misse
 **Done when** provider tests run against recorded fixtures, the fallback path is tested by
 failing the primary, and a cached second query issues no upstream request.
 
-### 6. `POST /v1/routes/match` and elevation
+### 7. `POST /v1/routes/match` and elevation
 
 Map matching proxies GraphHopper's `/match` endpoint with the `bike_balanced` profile,
 returning our `Route` shape plus `matchedRatio` (matched distance ÷ original trace
@@ -144,7 +168,7 @@ against the same SRTM cache the routing host holds, batching lookups; cap at 500
 **Done when** matching a synthetic trace derived from a known route returns
 `matchedRatio > 0.95`, and elevation of a known summit is within 15 m of its true value.
 
-### 7. Database schema
+### 8. Database schema
 
 Drizzle schema and migrations for the tables this phase and Phases 6/8 need. Create them
 now so the shape is settled once:
@@ -189,7 +213,7 @@ load-bearing, not decoration.
 **Done when** migrations apply cleanly, indexes exist (asserted by a test querying
 `pg_indexes`), and the check constraint rejects a mismatched insert.
 
-### 8. Saved routes and rides endpoints
+### 9. Saved routes and rides endpoints
 
 Full CRUD per contract, with a `userId` currently taken from a stub auth guard that Phase 8
 replaces with real JWT verification. Every query filters on `userId` — write the
@@ -208,7 +232,20 @@ against the GPX 1.1 XSD in a test.
 **Done when** e2e tests cover CRUD, pagination stability, cross-user 404, GPX schema
 validity, and double-upload idempotency.
 
-### 9. Cross-cutting
+### 10. Map style endpoint
+
+`GET /v1/map/style/:variant` (`day` | `night`) returns the MapLibre style JSON with the tile
+source URL injected from server config, cached at the edge with a short TTL and an ETag.
+
+The app keeps a bundled copy as an offline fallback, but the served copy wins when reachable.
+This is what lets tiles move — from the trial box's Caddy, to a CDN, to R2 — **without an app
+release**. Bake the URL into the binary instead and every host change strands old installs on
+the old endpoint for months.
+
+**Done when** both variants serve valid style JSON, the tile URL comes from config, and a
+config change is reflected without redeploying the app.
+
+### 11. Cross-cutting
 
 - **Redis** for the route and geocode caches, wired into Compose; the API degrades to
   no-cache (not to failure) when Redis is unavailable, proven by a test.

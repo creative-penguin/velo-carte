@@ -31,7 +31,7 @@ apps/mobile/
 │   ├── features/map/
 │   │   ├── MapCanvas.tsx  RouteLine.tsx  LocationPuck.tsx  MapControls.tsx
 │   │   ├── camera.ts  styles/velo-carte-day.json  styles/velo-carte-night.json
-│   │   └── useMapStyle.ts
+│   │   └── useMapStyle.ts        # fetch from API, fall back to bundled
 │   ├── features/location/
 │   │   ├── useCurrentLocation.ts  permissions.ts  locationStore.ts
 │   ├── components/ui/            # Button, Sheet, Chip, Text, Icon, Skeleton…
@@ -78,9 +78,14 @@ rotation enabled, `attributionEnabled` (ODbL — non-negotiable, see
 Expose an imperative handle — `flyTo`, `fitBounds(bbox, padding)`, `setFollowMode` — so
 Phases 4 and 5 drive the camera without prop-drilling map state through React.
 
-The tile source URL comes from config: `infra/tiles/serve-dev.sh` in development, the CDN in
-staging and production. The styles themselves are identical across environments, so what you
-develop against is what ships. `useMapStyle.ts` chooses day/night from the colour scheme with
+**Fetch the style from `GET /v1/map/style/:variant`** (Phase 2), keeping the bundled JSON as an
+offline fallback for a cold start with no network. The served style carries the tile source URL
+from server config, so the tile host can move — the trial box's Caddy, a CDN, object storage —
+**without an app release**. Bake the URL into the binary and every host change strands old
+installs.
+
+The styles themselves are identical across environments, so what you develop against is what
+ships. `useMapStyle.ts` chooses day/night from the colour scheme with
 a manual override, and Phase 5 will switch it automatically at dusk.
 
 Verify PMTiles range-request loading works through the MapLibre RN binding early in the phase
@@ -227,6 +232,8 @@ language picker switches the UI live without a restart.
 
 - [ ] Dev clients build and install on both platforms via EAS.
 - [ ] Map renders our own vector tiles in day and night styles; style switches with the system theme.
+- [ ] The style is fetched from the API and falls back to the bundled copy offline; changing the
+      configured tile URL server-side moves the map source with no app rebuild.
 - [ ] Location puck tracks a real outdoor walk on both platforms with correct heading.
 - [ ] All four camera modes work; a gesture interrupts follow immediately.
 - [ ] Every cycling layer in the Phase 1 schema renders correctly on a device.

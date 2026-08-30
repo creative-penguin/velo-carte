@@ -24,6 +24,7 @@ per-phase **execution plans** that agents and contributors build from.
 | [docs/API-CONTRACT.md](docs/API-CONTRACT.md) | Canonical HTTP + type contract between app and API |
 | [docs/DATA-SOURCES.md](docs/DATA-SOURCES.md) | OSM cycling tags, networks, licensing, attribution |
 | [docs/I18N.md](docs/I18N.md) | Localisation strategy: en/fr/de, enforcement, voice language |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Hosting: staged single-box → AWS, sizing and costs |
 | [docs/plans/README.md](docs/plans/README.md) | Index of the 11 phase execution plans |
 | [docs/adr/](docs/adr/) | Architecture decision records |
 

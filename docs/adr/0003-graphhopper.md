@@ -46,6 +46,14 @@ elevation, and five cycling profiles defined as JSON **custom models**.
 - **Valhalla.** Excellent dynamic costing and tiled routing, but bicycle costing exposes
   `use_roads`/`use_hills`/`bicycle_type` rather than route-network membership; preferring
   signed véloroutes would mean patching the costing model in C++.
+- **GraphHopper's own hosted Directions API.** Evaluated seriously in 2026-08 and rejected on
+  cost, counter-intuitively: custom models — our entire product thesis — are gated to the
+  Premium plan at €384/mo, more than the whole cloud deployment design and roughly 15× the
+  trial server. Hosted custom profiles are additionally restricted to a plan-dependent bounding
+  box, which our seven-country coverage may exceed. And it would not remove the OSM extract
+  pipeline anyway, since the vector tiles and the named-route index both need the extracts
+  regardless — so the operational saving is one container, not one pipeline. Revisit only if
+  self-hosting proves operationally painful; `RoutingProvider` (Phase 2) keeps the door open.
 - **OpenRouteService (hosted).** Good cycling profiles, but rate-limited, not tunable to
   our preference, and it would put a third-party dependency on the critical path.
 - **BRouter.** Its profile language is expressive and cycling-savvy, and it is genuinely

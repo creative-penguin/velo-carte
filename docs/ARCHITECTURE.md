@@ -60,7 +60,7 @@ velo-carte/
 │   ├── graphhopper/            # Dockerfile, config.yml, custom models, import scripts
 │   ├── tiles/                  # planetiler build + PMTiles publish
 │   ├── docker-compose.yml      # local full stack
-│   └── deploy/                 # production compose / terraform
+│   └── deploy/                 # production compose, Caddy, backup/restore, runbooks
 ├── docs/
 └── .github/workflows/
 ```
@@ -137,8 +137,14 @@ Always request details explicitly; they are not returned by default.
 | Env | Routing | Tiles | Geocoding | DB |
 | --- | --- | --- | --- | --- |
 | local | Docker GraphHopper, one small extract (e.g. Pays de la Loire) | Own PMTiles, same extract, served locally | Public Photon | Docker Postgres/PostGIS |
-| staging | Self-hosted GH, 2–3 country extracts | Own PMTiles on CDN | Self-hosted Photon | Managed Postgres |
-| production | GH fleet behind a routing gateway, per-region | Own PMTiles on CDN, per-region | Self-hosted Photon | Managed Postgres + PITR |
+| **Stage 0 — trial** | Same containers on **one Hetzner box**, one country loaded | Own PMTiles served by Caddy behind Cloudflare | Public Photon, proxied and cached | Postgres container, nightly encrypted dumps off-box |
+| **Stage 1 — launch** | EC2 GraphHopper, Fargate API | Own PMTiles on S3 + CloudFront | Self-hosted Photon | RDS + PITR |
+| **Stage 2 — growth** | Region-sharded routing behind the gateway | PMTiles on Cloudflare R2 | Self-hosted Photon | RDS Multi-AZ |
+
+Stage 0 is what Phase 10 builds; Stages 1 and 2 are designed with explicit triggers in
+[DEPLOYMENT.md](DEPLOYMENT.md). The application is identical across all of them — the routing
+engine sits behind `RoutingProvider`, and the map style is served from the API rather than
+bundled, so hosts can change without an app release.
 
 **One extract, one run.** In every environment, the routing graph and the map tiles are
 built from the same OSM extract by the same pipeline (`infra/pipeline.sh`). This makes it

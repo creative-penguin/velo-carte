@@ -66,6 +66,11 @@ and no longer owns the tile pipeline.
   criteria state it.
 - Cost: a weekly Planetiler run (CPU-heavy, ~1 h per country on a modest machine) and object
   storage per region.
+- **Serving moves with the hosting stage** and costs almost nothing to change, because PMTiles
+  is just files over HTTP range requests: Caddy on the trial box behind Cloudflare's free tier,
+  then S3 + CloudFront, then Cloudflare R2 once egress passes ~$200/mo (R2 charges $0 egress).
+  The app follows without a release because the style is served from the API, not bundled — see
+  [0008-staged-hosting.md](0008-staged-hosting.md) and [../DEPLOYMENT.md](../DEPLOYMENT.md).
 - **No CyclOSM or OSM public tile endpoint appears anywhere in this project**, in any
   environment. There is no dev-only exception to police, which is the cleanest possible
   version of this constraint.

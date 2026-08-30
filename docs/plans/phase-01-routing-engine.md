@@ -69,6 +69,11 @@ conflict, the docs win — and record the difference under `## Deviations`.
 with `--continue`, verifies the `.md5`, and skips unchanged files. Development defaults to
 a single small extract (`pays-de-la-loire`) so an import takes minutes, not hours.
 
+**Region scope is the main memory dial**, and therefore the main hosting cost lever: the
+trial deployment loads one country rather than all seven (see
+[../DEPLOYMENT.md](../DEPLOYMENT.md) §2). Keep the active region set a config value with no
+code path assuming more than one, so adding a country is a config change plus a rebuild.
+
 **Done when** `./scripts/fetch-extracts.sh dev` fetches and verifies the dev extract, and
 a documented one-liner switches to a full-country extract.
 
@@ -156,14 +161,23 @@ route for at least three of the eval corridors.
 
 ### 5. Profiles, CH and LM
 
-Define one GraphHopper profile per custom model on the `bike` vehicle. Enable **CH** for
-the five presets (fast, fixed) and **LM** so request-time modifier merging works in
-flexible mode. Document the trade-off in `infra/graphhopper/README.md`: CH requests are
-~10× faster but cannot accept a request-time custom model, so the API uses CH when no
-modifier is set and LM when one is.
+Define one GraphHopper profile per custom model on the `bike` vehicle.
 
-**Done when** a preset-only request uses CH, a request with `ebike` merges the modifier via
-LM, and both are benchmarked in task 8.
+**Default to landmarks (LM) only; do not prepare CH.** CH shortcut edges dominate
+GraphHopper's memory and five profiles multiply that, which directly sets the size of the
+server we rent (see [../DEPLOYMENT.md](../DEPLOYMENT.md)). CH buys roughly 20–50 ms against
+LM's 200–400 ms, against an 800 ms budget — and LM has to exist regardless, because the
+request-time `eBike` and `avoidSteep` models are exactly what CH structurally cannot serve.
+Preparing both means keeping a second, expensive copy of the graph to buy latency we are not
+short of.
+
+This is a hypothesis to test, not an assumption to ship: task 10 measures both configurations.
+If LM p95 misses budget at full v1 scale, fall back to CH for `balanced` only — the default
+preference and most traffic — and accept that memory. Record the outcome in
+`infra/graphhopper/README.md`.
+
+**Done when** all five profiles answer via LM, `ebike` merges its modifier correctly, and the
+LM-vs-CH memory and latency comparison from task 10 is recorded.
 
 ### 6. Named-route index
 
@@ -266,10 +280,16 @@ a deliberately failed routing import aborts the tile build.
 
 ### 10. Performance and capacity measurement
 
-Benchmark with a load script: 10 / 50 / 200 km requests, CH and LM, warm and cold. Record
-in `infra/graphhopper/README.md`: p50/p95/p99 latency per profile, RSS after import per
-region, import wall time and peak RAM, and graph cache size on disk. Phase 10 sizes the
-production fleet from these numbers, so measure honestly and note the hardware.
+Benchmark with a load script: 10 / 50 / 200 km requests, LM and CH, warm and cold. Record
+in `infra/graphhopper/README.md`: p50/p95/p99 latency per profile, **serving RSS per region**,
+import wall time and peak RAM, and graph cache size on disk.
+
+Measure **LM-only against CH+LM** explicitly — the memory delta is what decides both the task 5
+decision and the size of server Phase 10 rents. Measure serving and import memory separately:
+import peaks higher, and knowing by how much is what justifies building off-box.
+
+Phase 10 and [../DEPLOYMENT.md](../DEPLOYMENT.md) size the deployment from these numbers, so
+measure honestly and note the hardware.
 
 **Done when** the numbers are in the README and p95 for a 50 km `balanced` request is
 ≤ 800 ms on the dev host (leaving headroom under the 1.2 s end-to-end budget).
@@ -291,7 +311,11 @@ demonstrated.
 - Request-time custom model fragments in `custom_models/modifiers/`.
 - `data/named-routes/<region>.json` + geometry index.
 - A shared statistics module used by both `eval/` and (in Phase 2) the API.
-- Measured latency and memory figures for capacity planning.
+- Measured latency and memory figures — the direct input to
+  [../DEPLOYMENT.md](../DEPLOYMENT.md)'s instance sizing.
+- **The eval harness doubles as a provider-migration test.** Running the same golden corridors
+  against two backends and diffing the routes is how any engine or host change is proved safe —
+  a hosted API, a different engine, or a move between hosting stages.
 - **`out/<region>.pmtiles` plus `infra/tiles/planetiler/schema.md`** — the development tile
   archive and its layer contract, which Phase 3 styles against and Phase 7 publishes.
 - `infra/pipeline.sh` — the single extract → graph → tiles run.
@@ -315,7 +339,9 @@ demonstrated.
 - [ ] `quiet` returns ≤ 5% `PRIMARY` and 0% `TRUNK` share on the urban corridors.
 - [ ] Every profile refuses motorways and `bicycle=no` ways — asserted, not assumed.
 - [ ] A sabotaged custom model fails the harness (the harness is proven to bite).
-- [ ] p95 ≤ 800 ms for a 50 km `balanced` request; figures recorded in the README.
+- [ ] p95 ≤ 800 ms for a 50 km `balanced` request under LM-only; figures recorded in the README.
+- [ ] LM-only vs CH+LM measured for both serving RSS and latency; the decision recorded.
+- [ ] Serving and import memory measured separately, per region.
 - [ ] Elevation is enabled and routes carry ascent/descent.
 - [ ] The dev extract builds a verified PMTiles archive containing every schema layer.
 - [ ] `infra/pipeline.sh` produces a matched graph and tile archive in one run, and aborts

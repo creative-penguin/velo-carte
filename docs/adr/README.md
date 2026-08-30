@@ -13,3 +13,4 @@ superseding ADR in the same PR rather than quietly diverging.
 | [0005](0005-geocoding.md) | Photon for geocoding, proxied through our API | Accepted |
 | [0006](0006-tiles.md) | Self-hosted PMTiles vector tiles for production | Accepted |
 | [0007](0007-auth-identities.md) | Multi-identity accounts with linkable sign-in methods | Accepted |
+| [0008](0008-staged-hosting.md) | Staged hosting: one server now, AWS when revenue justifies | Accepted |
