@@ -37,9 +37,6 @@ export default tseslint.config(
         projectService: {
           allowDefaultProject: [
             'eslint.config.mjs',
-            'apps/api/drizzle.config.ts',
-            'apps/api/vitest.config.ts',
-            'apps/api/vitest.integration.config.ts',
             'packages/geo/vitest.config.ts',
             'packages/shared/vitest.config.ts',
           ],
