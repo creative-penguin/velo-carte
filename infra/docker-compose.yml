@@ -1,0 +1,53 @@
+name: velo-carte
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: velo
+      POSTGRES_PASSWORD: velo
+      POSTGRES_DB: velo_carte
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U velo -d velo_carte']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ..
+      dockerfile: infra/api.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      DATABASE_URL: postgres://velo:velo@postgres:5432/velo_carte
+      CORS_ORIGIN: '*'
+      THROTTLE_TTL_MS: 60000
+      THROTTLE_LIMIT: 100
+      LOG_LEVEL: info
+      API_VERSION: 0.0.0
+    ports:
+      - '3000:3000'
+
+  # graphhopper:
+  #   Added in Phase 1. Self-hosted routing engine over a Geofabrik OSM extract with SRTM
+  #   elevation, built by infra/pipeline.sh from the same extract as the map tiles
+  #   (see ../docs/ARCHITECTURE.md §6, "One extract, one run").
+  #
+  #   image: build from infra/graphhopper/Dockerfile
+  #   volumes:
+  #     - ../infra/graphhopper/data:/data
+  #   ports:
+  #     - '8989:8989'
+
+volumes:
+  postgres-data:

@@ -36,13 +36,13 @@ infra/docker-compose.yml
 Create `pnpm-workspace.yaml` covering `apps/*` and `packages/*`. Root `package.json` is
 private, `"packageManager": "pnpm@9.x"`, with scripts that fan out via `pnpm -r`:
 
-| Script | Does |
-| --- | --- |
-| `lint` | ESLint across all packages |
-| `typecheck` | `tsc --noEmit` in every package |
-| `test` | Vitest (packages, api) + Jest (mobile) |
-| `verify` | `lint && typecheck && test` — the single command CI and humans run |
-| `dev:stack` | `docker compose -f infra/docker-compose.yml up` |
+| Script      | Does                                                               |
+| ----------- | ------------------------------------------------------------------ |
+| `lint`      | ESLint across all packages                                         |
+| `typecheck` | `tsc --noEmit` in every package                                    |
+| `test`      | Vitest (packages, api) + Jest (mobile)                             |
+| `verify`    | `lint && typecheck && test` — the single command CI and humans run |
+| `dev:stack` | `docker compose -f infra/docker-compose.yml up`                    |
 
 Add `.nvmrc` (22), `.editorconfig`, and a `.gitignore` covering `node_modules`, `dist`,
 `.expo`, `ios/`, `android/`, `*.local`, `.env`, `infra/graphhopper/data`, `infra/tiles/out`.
@@ -82,7 +82,13 @@ Transcribe [../API-CONTRACT.md](../API-CONTRACT.md) §1 into code. For every typ
 schema is the source of truth and the TypeScript type is inferred from it:
 
 ```ts
-export const routePreferenceSchema = z.enum(['velo_first','balanced','fastest','quiet','gravel']);
+export const routePreferenceSchema = z.enum([
+  'velo_first',
+  'balanced',
+  'fastest',
+  'quiet',
+  'gravel',
+]);
 export type RoutePreference = z.infer<typeof routePreferenceSchema>;
 ```
 
@@ -100,8 +106,8 @@ bugs get caught, so it is deliberately paranoid.
 
 ```ts
 export type LonLat = readonly [number, number] & { readonly __brand: 'LonLat' };
-export function lonLat(lon: number, lat: number): LonLat;  // validates ranges, throws
-export function fromLatLon(lat: number, lon: number): LonLat;  // the ONLY place order flips
+export function lonLat(lon: number, lat: number): LonLat; // validates ranges, throws
+export function fromLatLon(lat: number, lon: number): LonLat; // the ONLY place order flips
 ```
 
 Plus: `haversineM`, `bearingDeg`, `destinationPoint`, `distanceToSegmentM`,
@@ -238,37 +244,124 @@ Fail the build on any step. Add a `concurrency` group so pushes cancel stale run
 
 ## Test plan
 
-| Level | Scope | Tool |
-| --- | --- | --- |
-| Unit | `packages/geo` maths, `packages/shared` schema round-trips | Vitest |
-| Integration | API boots, health responds, migration applies | Vitest + Testcontainers |
-| Static | lint, typecheck, `expo-doctor` | CI |
-| Smoke | Mobile app opens in a dev client | Manual, recorded in the PR |
+| Level       | Scope                                                      | Tool                       |
+| ----------- | ---------------------------------------------------------- | -------------------------- |
+| Unit        | `packages/geo` maths, `packages/shared` schema round-trips | Vitest                     |
+| Integration | API boots, health responds, migration applies              | Vitest + Testcontainers    |
+| Static      | lint, typecheck, `expo-doctor`                             | CI                         |
+| Smoke       | Mobile app opens in a dev client                           | Manual, recorded in the PR |
 
 ## Acceptance criteria
 
-- [ ] `pnpm install && pnpm verify` passes from a clean clone with no manual steps.
-- [ ] `pnpm dev:stack` yields a healthy database and an API answering `/v1/health`.
-- [ ] Mobile app boots in a dev client, tabs navigate, dark mode works.
-- [ ] `packages/geo` is at 100% line coverage; `packages/shared` covers every exported schema.
-- [ ] Importing `apps/api` from `apps/mobile` is a lint error; so is `fetch(` outside `src/lib/api/`.
-- [ ] `.env.example` and the API env schema list identical keys, asserted by a test.
-- [ ] A hardcoded user-facing string in JSX fails lint.
-- [ ] `en`, `fr` and `de` locale sets exist and pass the key-parity test; removing a key fails CI.
-- [ ] The pseudo-locale renders and visibly marks untranslated strings.
-- [ ] `formatDistance`/`formatSpeed`/`formatDuration` handle locale and units independently.
-- [ ] CI green; a deliberate lint break turns it red.
-- [ ] Every dependency is pinned to an exact version.
+- [x] `pnpm install && pnpm verify` passes from a clean clone with no manual steps.
+- [~] `pnpm dev:stack` yields a healthy database and an API answering `/v1/health` — the
+  compose file is validated (`docker compose config`) and the same boot path was proven
+  against a real Postgres/PostGIS instance outside Docker (the build sandbox has no
+  working Docker daemon); not run end-to-end via `docker compose up` itself. See
+  Deviations.
+- [ ] Mobile app boots in a dev client, tabs navigate, dark mode works — not verified; no
+      device or simulator available in the build sandbox. `expo-doctor` passes (19/21; the
+      other two are network-restricted in-sandbox checks, see Deviations) and Jest/RTL cover
+      the components. See Deviations.
+- [x] `packages/geo` is at 100% line coverage; `packages/shared` covers every exported schema.
+- [x] Importing `apps/api` from `apps/mobile` is a lint error; so is `fetch(` outside `src/lib/api/`.
+- [x] `.env.example` and the API env schema list identical keys, asserted by a test.
+- [x] A hardcoded user-facing string in JSX fails lint.
+- [x] `en`, `fr` and `de` locale sets exist and pass the key-parity test; removing a key fails CI.
+- [x] The pseudo-locale renders and visibly marks untranslated strings.
+- [x] `formatDistance`/`formatSpeed`/`formatDuration` handle locale and units independently.
+- [x] CI green; a deliberate lint break turns it red — verified locally (`pnpm verify` green,
+      and a deliberately broken rule turns it red); the workflow itself hasn't run on GitHub
+      Actions yet since it triggers on push/PR.
+- [x] Every dependency is pinned to an exact version.
 
 ## Risks
 
-| Risk | Mitigation |
-| --- | --- |
-| Expo SDK 57 native module incompatibility surfaces late | `expo-doctor` in CI from day one; pin exact versions; build a dev client in this phase, not in Phase 3 |
-| Monorepo + Metro resolution pain with workspace packages | Configure `metro.config.js` for workspace symlinks in this phase and prove it by importing `@velo/geo` from a screen |
-| Over-scaffolding — building abstractions no feature needs yet | Only build what a named downstream task requires; if no plan references it, do not create it |
+| Risk                                                          | Mitigation                                                                                                           |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Expo SDK 57 native module incompatibility surfaces late       | `expo-doctor` in CI from day one; pin exact versions; build a dev client in this phase, not in Phase 3               |
+| Monorepo + Metro resolution pain with workspace packages      | Configure `metro.config.js` for workspace symlinks in this phase and prove it by importing `@velo/geo` from a screen |
+| Over-scaffolding — building abstractions no feature needs yet | Only build what a named downstream task requires; if no plan references it, do not create it                         |
 
 ## Exit criteria
 
 Phases 1, 2 and 3 can start immediately and in parallel. The shared types are frozen
 enough that Phase 3 can build screens against them before Phase 2's endpoints exist.
+
+## Deviations
+
+Reality contradicted this plan in a few places while implementing it; recorded here per the
+working agreements rather than silently diverging.
+
+- **pnpm version.** The plan says `pnpm@9.x`; `packageManager` is pinned to `pnpm@10.34.5`
+  instead. The build environment's pnpm binary reports `10.9.7`, which isn't a version
+  published to the public registry, so `packageManager` is pinned to the latest real `10.x`
+  release rather than to that ambiguous local value.
+- **NestJS 12 exists; stayed on 11.** `@nestjs/core` et al. are pinned to `11.2.3` even
+  though `12.0.1` is published, to match the plan's explicit "NestJS 11" and avoid an
+  unreviewed major-version jump in scaffolding.
+- **zod v3, not v4.** Similarly, zod is pinned to the latest `3.x` (`3.25.76`) rather than
+  the published `4.x`, since all the schemas here are written against the v3 API and a v4
+  migration is out of scope for a scaffolding phase.
+- **react-native-mmkv v4 changed its API.** The installed version replaced the `new
+MMKV(...)` constructor with `createMMKV(...)` (a Nitro Modules rewrite); `src/lib/i18n/
+index.ts` uses the new API.
+- **react-native pinned to 0.86.3, not npm's "latest" (0.87.1).** Expo SDK 57
+  (`expo@57.0.18`) is built against `react-native@0.86.3` specifically
+  (`expo/bundledNativeModules.json`); `jest-expo@57.0.5` bundles
+  `@react-native/jest-preset@0.86.3` and fails to resolve `@react-native/assets-registry`
+  against a newer core. `react`, `react-dom`, `react-native-safe-area-context` and
+  `react-native-screens` are pinned to Expo's bundled versions for the same reason.
+- **`apps/api` runs via `@swc-node/register`, not `tsx`, and Vitest loads SWC via
+  `unplugin-swc`.** NestJS's DI reads constructor parameter types from
+  `emitDecoratorMetadata` output. Both `tsx` and Vite's default esbuild transform produced
+  no metadata at all (`Reflect.getMetadata('design:paramtypes', ...)` came back
+  `undefined`), which surfaced as every controller's injected service being `undefined` at
+  runtime — reproduced with a real request against a live database, not just in tests. SWC
+  (configured in `apps/api/.swcrc`) does emit it correctly; `apps/api/package.json`'s `dev`
+  and `start` scripts and both Vitest configs use it. `apps/api/test/setup.ts` imports
+  `reflect-metadata` for the same reason — tests that import Nest-decorated classes directly
+  never load `main.ts`, which is otherwise the only place that import lived.
+- **`packages/shared` and `packages/geo` import each other extensionless (`./foo`), not
+  `./foo.js`.** The TS 5 "bundler" convention of writing `.js` for a `.ts` file works under
+  `tsc`/Vite, but breaks both Jest (mobile) and `@swc-node/register`/plain Node `require()`
+  (api), which don't know to remap it. Extensionless resolves correctly everywhere.
+- **`packages/shared` and `packages/geo` have no `rootDir`/`outDir` (or `apps/api`'s own
+  build step).** Once `apps/api` imports `@velo/shared`, which imports `@velo/geo`, `tsc`
+  refuses to emit with a `rootDir` narrower than the union of both packages' `src/`
+  directories. Rather than adopt full TS project references for a scaffolding phase, `apps/
+api` has no `tsc` build step at all — it runs its TypeScript source directly (via
+  `@swc-node/register`) in both dev and the Docker image, and `tsconfig.json` sets
+  `noEmit: true`.
+- **`ConfigModule`'s `ENV` provider uses `useFactory`, not `useValue`.** `useValue:
+validateEnv(process.env)` evaluates at module-definition time (i.e. when the module is
+  first imported), which is before a test can set `process.env.DATABASE_URL`. `useFactory`
+  defers it to DI-resolution time, when Nest actually builds the module graph.
+- **`packages/geo`'s coverage provider is `istanbul`, not `v8`.** V8's source-map-based
+  coverage attributes a phantom uncovered "line 1" to every file regardless of content (even
+  a file whose first line is a doc comment), which makes a 100% threshold impossible to
+  satisfy honestly. Istanbul's AST-based instrumentation doesn't have that artifact.
+- **Root-level `splash` config dropped from `apps/mobile/app.config.ts`.** Expo removed it
+  from `ExpoConfig` in favour of the `expo-splash-screen` config plugin; wiring that plugin
+  up isn't worth it for the placeholder assets in `assets/`. A real splash screen is a
+  branding task for a later phase.
+- **Two `expo-doctor` checks fail only inside the build sandbox.** "Check Expo config
+  schema" and "Validate packages against React Native Directory" both call out to Expo's own
+  APIs and fail with a proxy/network error in this environment; the other 19 checks pass.
+  These should pass in a normal dev machine or CI with unrestricted network access — not
+  independently confirmed, since that's outside this environment.
+- **Docker Compose stack not run end-to-end.** The build sandbox's Docker daemon can't
+  start (`ulimit: error setting limit (Operation not permitted)`), so `pnpm dev:stack`
+  itself was never executed here. `docker compose -f infra/docker-compose.yml config`
+  validates the file, and the same NestJS app (with the same migration) was proven to boot
+  and serve `/v1/health` correctly against a real Postgres 16 + PostGIS instance installed
+  directly in the sandbox instead. The Testcontainers integration test
+  (`apps/api/src/db/repositories/users.repository.integration.test.ts`) was, for the same
+  reason, proven correct by running its logic manually against that same local Postgres
+  rather than by executing the test file itself; it does run in CI, which has a working
+  Docker daemon.
+- **Mobile app not run in a dev client.** No device or simulator is available in the build
+  sandbox, so "boots in a dev client, tabs navigate, dark mode works" is unverified beyond
+  `tsc --noEmit`, `expo-doctor`, and the Jest/React Native Testing Library suite (including a
+  component render test and an RTL-forced smoke test). This should be the first thing
+  checked by whoever picks this phase up next.

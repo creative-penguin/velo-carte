@@ -1,0 +1,11 @@
+{
+  "appName": "Vélo Carte",
+  "tabs": {
+    "plan": "Plan",
+    "rides": "Rides",
+    "settings": "Settings"
+  },
+  "loading": "Loading…",
+  "retry": "Retry",
+  "comingSoon": "This screen is not built yet."
+}

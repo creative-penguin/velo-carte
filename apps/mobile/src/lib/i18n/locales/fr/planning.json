@@ -1,0 +1,5 @@
+{
+  "demo": {
+    "distanceLabel": "Distance à vol d'oiseau Paris → Londres : {{distance}}"
+  }
+}

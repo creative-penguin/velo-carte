@@ -1,0 +1,5 @@
+{
+  "demo": {
+    "distanceLabel": "Luftlinie Paris → London: {{distance}}"
+  }
+}

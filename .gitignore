@@ -1,0 +1,40 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# build output
+dist/
+build/
+.expo/
+.expo-shared/
+web-build/
+ios/
+android/
+
+# env
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# infra data
+infra/graphhopper/data/
+infra/tiles/out/
+
+# logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# coverage
+coverage/
+*.local
+
+# editors / OS
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+*.tsbuildinfo
+
+# EAS
+.eas/

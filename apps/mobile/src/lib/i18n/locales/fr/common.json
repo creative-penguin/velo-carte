@@ -1,0 +1,11 @@
+{
+  "appName": "Vélo Carte",
+  "tabs": {
+    "plan": "Itinéraire",
+    "rides": "Sorties",
+    "settings": "Réglages"
+  },
+  "loading": "Chargement…",
+  "retry": "Réessayer",
+  "comingSoon": "Cet écran n'est pas encore prêt."
+}
